@@ -1,4 +1,5 @@
 mod api;
+mod arp;
 mod cli;
 mod fdsn;
 mod mseed;
@@ -17,10 +18,12 @@ use crate::scan::scan;
 use clap::Parser;
 
 use crate::api::{print_sensors, trigger_action, SMIQClient};
+use crate::arp::MacAddress;
 use crate::cli::Commands;
 use crate::stream::Transport;
 use crate::table::print_table;
 use eyre::{bail, eyre, Result};
+use std::collections::HashMap;
 use std::net::Ipv4Addr;
 
 #[tokio::main]
@@ -32,9 +35,9 @@ async fn main() -> Result<()> {
 
     let args = cli::Cli::parse();
     match args.command {
-        Commands::Detect { interface } => {
+        Commands::Detect { interface, mac } => {
             let results = scan(interface).await;
-            present_results(results);
+            present_results(results, mac);
         }
         Commands::Sensors {
             filter,
@@ -182,7 +185,7 @@ struct Device {
     device_type: String,
 }
 
-fn present_results(scan_results: Vec<(Ipv4Addr, String)>) {
+fn present_results(scan_results: Vec<(Ipv4Addr, String)>, show_mac: bool) {
     if scan_results.is_empty() {
         println!("no devices detected");
         return;
@@ -194,7 +197,9 @@ fn present_results(scan_results: Vec<(Ipv4Addr, String)>) {
         .collect();
     devices.sort_by_key(|d| d.address);
 
-    print_device_table(&devices);
+    // Read only now: probing a sensor is what put its entry in the table.
+    let macs = show_mac.then(arp::mac_addresses);
+    print_device_table(&devices, macs.as_ref());
 }
 
 fn parse_device(address: Ipv4Addr, body: &str) -> Device {
@@ -224,18 +229,30 @@ fn device_type_from_machine(machine: Option<&str>) -> String {
     }
 }
 
-fn print_device_table(devices: &[Device]) {
+fn print_device_table(devices: &[Device], macs: Option<&HashMap<Ipv4Addr, MacAddress>>) {
     let rows: Vec<Vec<String>> = devices
         .iter()
         .map(|d| {
-            vec![
-                d.address.to_string(),
+            let mut row = vec![d.address.to_string()];
+            if let Some(macs) = macs {
+                row.push(
+                    macs.get(&d.address)
+                        .map_or_else(|| "unknown".to_string(), |mac| mac.to_string()),
+                );
+            }
+            row.extend([
                 d.uuid.clone().to_uppercase(),
                 d.version.clone(),
                 d.device_type.clone(),
-            ]
+            ]);
+            row
         })
         .collect();
 
-    print_table(&["IP ADDRESS", "UUID", "VERSION", "TYPE"], &rows);
+    let mut headers = vec!["IP ADDRESS"];
+    if macs.is_some() {
+        headers.push("MAC ADDRESS");
+    }
+    headers.extend(["UUID", "VERSION", "TYPE"]);
+    print_table(&headers, &rows);
 }

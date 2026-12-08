@@ -14,8 +14,14 @@ pub struct Cli {
 /// Scan for QuakeSaver devices
 #[derive(Subcommand, Debug)]
 pub enum Commands {
-    /// The network interface to scan (defaults to primary)
-    Detect { interface: Option<String> },
+    /// Find sensors on your local network
+    Detect {
+        /// The network interface to scan (defaults to primary)
+        interface: Option<String>,
+        /// Also show each sensor's MAC address, read from the system's ARP table
+        #[arg(short, long)]
+        mac: bool,
+    },
     /// Get sensors
     Sensors {
         /// Only list sensors matching these filters (repeat or comma-separate).

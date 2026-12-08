@@ -68,7 +68,7 @@ sqcli -h
 
 ## Commands
 
-### `detect [interface]`
+### `detect [interface] [--mac]`
 
 Discover SeismiQ sensors on your **local network**. It probes every host in
 your machine's `/24` subnet on port `27740` and prints the ones that answer.
@@ -83,6 +83,20 @@ sqcli detect
 IP ADDRESS      UUID     VERSION  TYPE
 192.168.178.55  A3B7K9Q2  dev      MEMS
 192.168.178.89  unknown   dev      HiDRA
+```
+
+Pass `--mac`/`-m` to add each sensor's MAC address. It is the address of the
+network interface the sensor answered on, read from your system's ARP table, so
+it is only known for sensors on the same network segment as your machine;
+others show `unknown`.
+
+```shell
+sqcli detect --mac
+```
+
+```text
+IP ADDRESS      MAC ADDRESS        UUID      VERSION  TYPE
+192.168.178.55  02:42:0d:98:86:a7  A3B7K9Q2  dev      MEMS
 ```
 
 ### `sensors [-f <filter>...] [-s <column>] [-r]`
